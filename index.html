@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Family Money Rotation</title>
+  <style>
+    :root{
+      --bg:#0b141a;--card:#111b21;--card2:#182229;--text:#e9edef;
+      --muted:#8696a0;--green:#25d366;--line:#26343c;--gold:#f4c95d;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:linear-gradient(180deg,#071016,#0b141a);color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+    .wrap{max-width:720px;margin:auto;padding:24px 16px 60px}
+    .top{text-align:center;margin-bottom:18px}
+    .badge{display:inline-block;background:#0f2b21;color:#9ff0bf;border:1px solid #1c5b3b;
+      border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
+    h1{font-size:28px;margin:14px 0 6px}
+    .sub{color:var(--muted);font-size:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;
+      margin-top:14px;box-shadow:0 12px 35px rgba(0,0,0,.2)}
+    .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+    .next-name{font-size:30px;font-weight:800;margin:8px 0 2px}
+    .date{font-size:18px}
+    .count{color:var(--green);font-weight:800;margin-top:8px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+    button,a.btn{appearance:none;border:0;border-radius:12px;padding:13px 12px;font-weight:800;
+      text-align:center;text-decoration:none;cursor:pointer;font-size:14px}
+    .primary{background:var(--green);color:#06150c}
+    .secondary{background:var(--card2);color:var(--text);border:1px solid var(--line)}
+    .schedule{margin-top:8px}
+    .row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;
+      border-bottom:1px solid var(--line)}
+    .row:last-child{border-bottom:0}
+    .person{font-weight:800}
+    .small{font-size:13px;color:var(--muted)}
+    .pill{font-size:12px;padding:5px 8px;border-radius:999px;background:#183023;color:#aef0c4}
+    .rotation{line-height:1.9;font-weight:700}
+    .note{font-size:13px;color:var(--muted);margin-top:12px}
+    .hidden{display:none}
+    .today{color:var(--gold)}
+    @media(max-width:520px){.grid{grid-template-columns:1fr}.next-name{font-size:26px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <span class="badge">💰 2-Week Rotation</span>
+      <h1>Family Money Rotation</h1>
+      <div class="sub">Every payout is 14 days apart.</div>
+    </div>
+
+    <section class="card">
+      <div class="label">Next payout</div>
+      <div id="nextName" class="next-name">—</div>
+      <div id="nextDate" class="date">—</div>
+      <div id="countdown" class="count">—</div>
+
+      <div class="grid">
+        <button class="primary" onclick="toggleSchedule()">📅 Full Schedule</button>
+        <button class="secondary" onclick="addReminder()">⏰ Add Reminder</button>
+      </div>
+    </section>
+
+    <section id="scheduleCard" class="card hidden">
+      <div class="label">Upcoming payouts</div>
+      <div id="schedule" class="schedule"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Rotation order</div>
+      <div class="rotation">
+        Mama Junior → Mama Hailey → Musawo Samson → Morris → Patrick → 🔄 Mama Junior
+      </div>
+      <div class="note">Known anchor: Mama Hailey received on 16 August 2026.</div>
+    </section>
+  </main>
+
+<script>
+const members = ["Mama Junior","Mama Hailey","Musawo Samson","Morris","Patrick"];
+const anchor = new Date(Date.UTC(2026,7,16)); // 16 Aug 2026
+const anchorMemberIndex = 1; // Mama Hailey
+const intervalDays = 14;
+const dayMs = 86400000;
+
+function startOfTodayUTC(){
+  const now = new Date();
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+}
+function fmt(d){
+  return new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(d);
+}
+function payoutAt(step){
+  const date = new Date(anchor.getTime() + step * intervalDays * dayMs);
+  const idx = (anchorMemberIndex + step) % members.length;
+  return {name:members[idx],date,step};
+}
+function nextPayout(){
+  const today = startOfTodayUTC();
+  const diff = Math.floor((today-anchor)/dayMs);
+  const step = diff < 0 ? 0 : Math.floor(diff/intervalDays)+1;
+  return payoutAt(step);
+}
+function render(){
+  const today = startOfTodayUTC();
+  const next = nextPayout();
+  const days = Math.round((next.date-today)/dayMs);
+
+  document.getElementById("nextName").textContent = next.name;
+  document.getElementById("nextDate").textContent = fmt(next.date);
+  document.getElementById("countdown").textContent =
+    days === 0 ? "🎉 Payout is today!" :
+    `⏳ ${days} day${days===1?"":"s"} remaining`;
+
+  const box = document.getElementById("schedule");
+  box.innerHTML = "";
+  for(let i=0;i<10;i++){
+    const p = payoutAt(next.step+i);
+    const div = document.createElement("div");
+    div.className="row";
+    div.innerHTML = `
+      <div>
+        <div class="person">${p.name}</div>
+        <div class="small">${fmt(p.date)}</div>
+      </div>
+      ${i===0?'<span class="pill">NEXT</span>':""}
+    `;
+    box.appendChild(div);
+  }
+}
+function toggleSchedule(){
+  document.getElementById("scheduleCard").classList.toggle("hidden");
+}
+function toICSDate(d){
+  const y=d.getUTCFullYear();
+  const m=String(d.getUTCMonth()+1).padStart(2,"0");
+  const day=String(d.getUTCDate()).padStart(2,"0");
+  return `${y}${m}${day}`;
+}
+function addReminder(){
+  const next = nextPayout();
+  const start = toICSDate(next.date);
+  const endDate = new Date(next.date.getTime()+dayMs);
+  const end = toICSDate(endDate);
+
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Family Rotation//EN",
+    "BEGIN:VEVENT",
+    `UID:${start}-${next.name.replace(/\s+/g,"-")}@family-rotation`,
+    `DTSTART;VALUE=DATE:${start}`,
+    `DTEND;VALUE=DATE:${end}`,
+    `SUMMARY:Money Rotation - ${next.name}`,
+    `DESCRIPTION:Today is ${next.name}'s turn to receive the group payout.`,
+    "BEGIN:VALARM",
+    "TRIGGER:-P3D",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Payout in 3 days",
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "TRIGGER:-P1D",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Payout tomorrow",
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "TRIGGER:PT9H",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Payout day",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n");
+
+  const blob = new Blob([ics],{type:"text/calendar"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href=url;
+  a.download=`${next.name.replace(/\s+/g,"-").toLowerCase()}-${start}.ics`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+render();
+</script>
+</body>
+</html>
